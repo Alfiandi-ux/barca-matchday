@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#004D98">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="FCB Matchday: pelacak jadwal, hasil, klasemen, dan berita terbaru FC Barcelona. Musim 2026/27.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FCB Matchday">
+  <meta property="og:title" content="FCB Matchday — Tracker FC Barcelona">
+  <meta property="og:description" content="Jadwal, hasil, klasemen, dan berita terbaru FC Barcelona dalam satu aplikasi.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/img/icon-512.png">
+  <title>FCB Matchday — Tracker FC Barcelona</title>
+  <link rel="icon" href="assets/img/crest.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-ball" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="m12 7 3.4 2.5-1.3 4.1H9.9L8.6 9.5 12 7Z"/>
+      <path d="M12 3v4M4.2 9.2l4.4.3M6.6 19l2-3.4M17.4 19l-2-3.4M19.8 9.2l-4.4.3"/>
+    </symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24">
+      <rect x="3.5" y="5" width="17" height="15" rx="2.5"/>
+      <path d="M8 3.5v3M16 3.5v3M3.5 10h17"/>
+      <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>
+    </symbol>
+    <symbol id="i-results" viewBox="0 0 24 24">
+      <path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z"/>
+      <path d="M7.5 9h4M7.5 12h3M7.5 15h2M16.5 9.5l1 1 2-2M16.5 15.5l1 1 2-2"/>
+    </symbol>
+    <symbol id="i-table" viewBox="0 0 24 24">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2"/>
+      <path d="M3.5 9.5h17M9.5 9.5v10M15.5 9.5v10"/>
+    </symbol>
+    <symbol id="i-news" viewBox="0 0 24 24">
+      <path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v11.5H7A2.5 2.5 0 0 1 4.5 16V5.5A1 1 0 0 1 5.5 4.5Z"/>
+      <path d="M19 8h1.5a1 1 0 0 1 1 1v7.5a2 2 0 0 1-2 2H19"/>
+      <path d="M8 8.5h6M8 12h7M8 15.5h5"/>
+    </symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24">
+      <path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/>
+      <path d="M10 19a2.2 2.2 0 0 0 4 0"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 3.5v11M8 11l4 4 4-4M4.5 17.5v1A2 2 0 0 0 6.5 20.5h11a2 2 0 0 0 2-2v-1"/>
+    </symbol>
+    <symbol id="i-external" viewBox="0 0 24 24">
+      <path d="M14 4.5h5.5V10M19.5 4.5 11 13"/>
+      <path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24">
+      <path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/>
+      <circle cx="12" cy="10" r="2.6"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5"/>
+      <path d="M12 7.5V12l3 2"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="m9 5.5 6.5 6.5L9 18.5"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="10.8" cy="10.8" r="6.8"/>
+      <path d="m16 16 4.5 4.5"/>
+    </symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24">
+      <path d="M8 4.5h8v5a4 4 0 0 1-8 0v-5Z"/>
+      <path d="M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11M12 13.5v4M8.5 20.5h7M9.5 17.5h5"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5 12.5 4.5 4.5L19 7"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+      <path d="m6 6 12 12M18 6 6 18"/>
+    </symbol>
+    <symbol id="i-install" viewBox="0 0 24 24">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/>
+      <path d="M10 5h4M12 15.5v-5M9.8 12.8 12 15l2.2-2.2"/>
+    </symbol>
+    <symbol id="i-shirt" viewBox="0 0 24 24">
+      <path d="M8.6 3.4 5 5.8 3.2 9.6l3 1.7.9-1.5V20.5h9.8V9.8l.9 1.5 3-1.7-1.8-3.8-3.6-2.4a3.4 3.4 0 0 1-6.8 0Z"/>
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 24 24">
+      <path d="m12 3.8 2.5 5.1 5.6.8-4.1 4 1 5.6-5-2.7-5 2.7 1-5.6-4.1-4 5.6-.8L12 3.8Z"/>
+    </symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <a class="brand" href="#matchday" data-view-link="matchday" aria-label="FCB Matchday, ke halaman utama">
+        <img class="brand__crest" src="assets/img/crest.svg" alt="" width="38" height="45">
+        <span class="brand__copy">
+          <strong>FCB <span>MATCHDAY</span></strong>
+          <small>Tracker Blaugrana</small>
+        </span>
+      </a>
+      <div class="topbar__right">
+        <span class="season-badge">2026/27</span>
+        <div class="clock" title="Waktu Indonesia Barat">
+          <span class="clock__dot" aria-hidden="true"></span>
+          <span id="liveClock">--.--</span>
+          <small>WIB</small>
+        </div>
+        <a class="icon-btn" href="https://www.fcbarcelona.com/en/football/first-team/news" target="_blank" rel="noopener noreferrer" aria-label="Buka situs resmi FC Barcelona" title="Situs resmi FC Barcelona">
+          <svg><use href="#i-external"></use></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="ticker" aria-label="Ringkasan cepat">
+    <div class="container ticker__inner">
+      <span class="ticker__label"><span class="pulse-dot" aria-hidden="true"></span> UPDATE</span>
+      <div class="ticker__track" id="tickerTrack"></div>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="Navigasi utama">
+    <div class="container tabs__inner" role="tablist">
+      <button class="tab is-active" id="tab-matchday" data-view="matchday" role="tab" aria-selected="true" aria-controls="view-matchday">
+        <svg><use href="#i-ball"></use></svg><span>Matchday</span>
+      </button>
+      <button class="tab" id="tab-fixtures" data-view="fixtures" role="tab" aria-selected="false" aria-controls="view-fixtures">
+        <svg><use href="#i-calendar"></use></svg><span>Jadwal</span>
+      </button>
+      <button class="tab" id="tab-results" data-view="results" role="tab" aria-selected="false" aria-controls="view-results">
+        <svg><use href="#i-results"></use></svg><span>Hasil</span>
+      </button>
+      <button class="tab" id="tab-table" data-view="table" role="tab" aria-selected="false" aria-controls="view-table">
+        <svg><use href="#i-table"></use></svg><span>Klasemen</span>
+      </button>
+      <button class="tab" id="tab-squad" data-view="squad" role="tab" aria-selected="false" aria-controls="view-squad">
+        <svg><use href="#i-shirt"></use></svg><span>Skuad</span>
+      </button>
+      <button class="tab" id="tab-news" data-view="news" role="tab" aria-selected="false" aria-controls="view-news">
+        <svg><use href="#i-news"></use></svg><span>Berita</span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="container main" id="main">
+    <section class="view is-active" id="view-matchday" role="tabpanel" aria-labelledby="tab-matchday">
+      <h1 class="visually-hidden">Matchday FC Barcelona</h1>
+      <div class="hero-grid">
+        <article class="card next-card" id="nextCard"></article>
+        <aside class="hero-side">
+          <article class="card form-card" id="formCard"></article>
+          <article class="card league-card" id="leagueCard"></article>
+        </aside>
+      </div>
+
+      <div class="stat-ribbon" id="statRibbon" aria-label="Statistik musim"></div>
+
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Setelah ini</span>
+          <h2>Laga berikutnya</h2>
+        </div>
+        <button class="link-btn" data-view-link="fixtures">Semua jadwal <svg><use href="#i-arrow"></use></svg></button>
+      </div>
+      <div class="upcoming-grid" id="upcomingGrid"></div>
+
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Scouting</span>
+          <h2>Profil lawan</h2>
+        </div>
+        <button class="link-btn" data-view-link="table">Lihat klasemen <svg><use href="#i-arrow"></use></svg></button>
+      </div>
+      <article class="card opponent-card" id="opponentCard"></article>
+    </section>
+
+    <section class="view" id="view-fixtures" role="tabpanel" aria-labelledby="tab-fixtures" hidden>
+      <header class="page-head">
+        <div>
+          <span class="eyebrow">Kalender 2026/27</span>
+          <h1>Jadwal pertandingan</h1>
+          <p>Semua laga Blaugrana yang sudah dijadwalkan. Waktu ditampilkan dalam WIB.</p>
+        </div>
+        <div class="page-head__badge">
+          <svg><use href="#i-calendar"></use></svg>
+          <span id="fixtureHeadCount">—</span>
+        </div>
+      </header>
+
+      <div class="toolbar">
+        <div class="chips" id="fixtureCompFilters" aria-label="Filter kompetisi"></div>
+        <div class="segmented" id="fixtureVenueFilters" aria-label="Filter kandang atau tandang">
+          <button class="segmented__btn is-active" data-venue="all">Semua</button>
+          <button class="segmented__btn" data-venue="home">Kandang</button>
+          <button class="segmented__btn" data-venue="away">Tandang</button>
+        </div>
+      </div>
+
+      <div class="list-meta">
+        <span id="fixtureCount">—</span>
+        <span class="list-meta__hint"><span class="pulse-dot"></span> Pengingat tersimpan di perangkat ini</span>
+      </div>
+      <div class="fixture-list" id="fixtureList"></div>
+    </section>
+
+    <section class="view" id="view-results" role="tabpanel" aria-labelledby="tab-results" hidden>
+      <header class="page-head">
+        <div>
+          <span class="eyebrow">Jalannya musim</span>
+          <h1>Hasil pertandingan</h1>
+          <p>Rekap skor lengkap dari laga yang sudah dimainkan.</p>
+        </div>
+        <div class="page-head__badge page-head__badge--form" id="resultsHeadForm">—</div>
+      </header>
+
+      <div class="toolbar">
+        <div class="chips" id="resultCompFilters" aria-label="Filter kompetisi hasil"></div>
+      </div>
+
+      <div class="list-meta">
+        <span id="resultCount">—</span>
+        <span class="list-meta__hint">Kemenangan <b class="text-win">W</b> · Imbang <b class="text-draw">D</b> · Kalah <b class="text-loss">L</b></span>
+      </div>
+      <div class="result-list" id="resultList"></div>
+    </section>
+
+    <section class="view" id="view-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+      <header class="page-head">
+        <div>
+          <span class="eyebrow">LaLiga 2026/27</span>
+          <h1>Klasemen</h1>
+          <p>Posisi Barça dan peta persaingan di papan atas.</p>
+        </div>
+        <div class="page-head__badge page-head__badge--pos">
+          <span class="page-head__pos">#1</span>
+          <small>Posisi</small>
+        </div>
+      </header>
+
+      <div class="table-card card">
+        <div class="table-card__head">
+          <div>
+            <span class="table-card__title">LaLiga</span>
+            <span class="table-card__sub" id="standingsUpdated">Diperbarui —</span>
+          </div>
+          <span class="pill pill--subtle">36 poin · +36</span>
+        </div>
+        <div class="table-scroll">
+          <table class="standings" id="standingsTable">
+            <thead>
+              <tr>
+                <th scope="col" class="col-pos">Pos</th>
+                <th scope="col" class="col-team">Tim</th>
+                <th scope="col" title="Main">MP</th>
+                <th scope="col" title="Menang">W</th>
+                <th scope="col" title="Seri">D</th>
+                <th scope="col" title="Kalah">L</th>
+                <th scope="col" class="col-optional" title="Gol memasukkan">GF</th>
+                <th scope="col" class="col-optional" title="Gol kemasukan">GA</th>
+                <th scope="col" title="Selisih gol">GD</th>
+                <th scope="col" class="col-pts" title="Poin">Pts</th>
+                <th scope="col" class="col-form">5 Laga</th>
+              </tr>
+            </thead>
+            <tbody id="standingsBody"></tbody>
+          </table>
+        </div>
+        <div class="table-card__foot">
+          <div class="legend">
+            <span><i class="legend__dot legend__dot--ucl"></i> Liga Champions</span>
+            <span><i class="legend__dot legend__dot--uel"></i> Liga Europa</span>
+            <span><i class="legend__dot legend__dot--rel"></i> Degradasi</span>
+          </div>
+          <span class="table-card__source">Sumber: fcbarcelona.com</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-squad" role="tabpanel" aria-labelledby="tab-squad" hidden>
+      <header class="page-head page-head--squad">
+        <div>
+          <span class="eyebrow">Musim 2026/27</span>
+          <h1>Skuad &amp; statistik</h1>
+          <p>Kontribusi seluruh pemain Blaugrana di semua kompetisi: gol, assist, menit bermain, dan rating performa.</p>
+        </div>
+        <div class="page-head__badge page-head__badge--pos">
+          <span id="squadCount">—</span>
+          <small>Pemain</small>
+        </div>
+      </header>
+
+      <div class="stat-ribbon" id="squadSummary" aria-label="Ringkasan statistik skuad"></div>
+
+      <div class="section-head section-head--compact">
+        <div>
+          <span class="eyebrow">Papan skor</span>
+          <h2>Pemimpin skuad</h2>
+        </div>
+        <span class="pill pill--subtle" id="squadMetaLabel">Semua kompetisi</span>
+      </div>
+      <div class="squad-leaders" id="squadLeaders"></div>
+
+      <div class="toolbar toolbar--squad">
+        <div class="chips" id="squadPosFilters" aria-label="Filter posisi pemain"></div>
+        <div class="segmented" id="squadSort" aria-label="Urutkan pemain">
+          <button class="segmented__btn is-active" data-sort="goals">Gol</button>
+          <button class="segmented__btn" data-sort="assists">Assist</button>
+          <button class="segmented__btn" data-sort="minutes">Menit</button>
+          <button class="segmented__btn" data-sort="rating">Rating</button>
+        </div>
+      </div>
+
+      <div class="list-meta">
+        <span id="squadListMeta">—</span>
+        <span class="list-meta__hint"><svg class="list-meta__icon"><use href="#i-shirt"></use></svg> Ketuk kartu pemain untuk detail</span>
+      </div>
+      <div class="player-grid" id="playerGrid"></div>
+    </section>
+
+    <section class="view" id="view-news" role="tabpanel" aria-labelledby="tab-news" hidden>
+      <header class="page-head page-head--news">
+        <div>
+          <span class="eyebrow">Langsung dari Camp Nou</span>
+          <h1>Berita terbaru</h1>
+          <p>Kabar terkini seputar tim utama FC Barcelona, dirangkum dalam Bahasa Indonesia.</p>
+        </div>
+        <label class="search">
+          <svg><use href="#i-search"></use></svg>
+          <input type="search" id="newsSearch" placeholder="Cari berita…" aria-label="Cari berita">
+        </label>
+      </header>
+
+      <div class="toolbar toolbar--news">
+        <div class="chips" id="newsFilters" aria-label="Filter kategori berita"></div>
+        <span class="source-note"><svg><use href="#i-external"></use></svg> Sumber resmi: fcbarcelona.com</span>
+      </div>
+
+      <div id="featuredNews"></div>
+      <div class="news-grid" id="newsGrid"></div>
+      <div class="empty" id="newsEmpty" hidden>
+        <svg><use href="#i-search"></use></svg>
+        <strong>Tidak ada berita yang cocok</strong>
+        <span>Coba kata kunci atau kategori lain.</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <img src="assets/img/crest.svg" alt="" width="34" height="40">
+          <div>
+            <strong>FCB MATCHDAY</strong>
+            <span>Dibuat oleh Culers, untuk Culers.</span>
+          </div>
+        </div>
+        <div class="footer__actions">
+          <button class="btn btn--ghost btn--sm" id="installBtn" hidden>
+            <svg><use href="#i-install"></use></svg> Pasang aplikasi
+          </button>
+          <a class="btn btn--ghost btn--sm" href="https://www.fcbarcelona.com/en/football/first-team/schedule" target="_blank" rel="noopener noreferrer">
+            <svg><use href="#i-external"></use></svg> Situs resmi
+          </a>
+        </div>
+      </div>
+      <p class="footer__note">
+        Aplikasi penggemar tidak resmi. Bukan afiliasi FC Barcelona. Data jadwal, hasil, klasemen, dan berita
+        bersumber dari <a href="https://www.fcbarcelona.com" target="_blank" rel="noopener noreferrer">fcbarcelona.com</a>,
+        diperbarui <span id="generatedAt">—</span>. Gambar milik FC Barcelona dan fotografernya.
+      </p>
+      <div class="footer__bottom">
+        <span>© <span id="year">2026</span> FCB Matchday · Proyek penggemar</span>
+        <span>Motto: <b>Més que un club</b></span>
+      </div>
+    </div>
+  </footer>
+
+  <nav class="bottom-nav" aria-label="Navigasi bawah">
+    <button class="bottom-nav__item is-active" data-view="matchday" aria-label="Matchday">
+      <svg><use href="#i-ball"></use></svg><span>Matchday</span>
+    </button>
+    <button class="bottom-nav__item" data-view="fixtures" aria-label="Jadwal">
+      <svg><use href="#i-calendar"></use></svg><span>Jadwal</span>
+    </button>
+    <button class="bottom-nav__item" data-view="results" aria-label="Hasil">
+      <svg><use href="#i-results"></use></svg><span>Hasil</span>
+    </button>
+    <button class="bottom-nav__item" data-view="table" aria-label="Klasemen">
+      <svg><use href="#i-table"></use></svg><span>Klasemen</span>
+    </button>
+    <button class="bottom-nav__item" data-view="squad" aria-label="Skuad">
+      <svg><use href="#i-shirt"></use></svg><span>Skuad</span>
+    </button>
+    <button class="bottom-nav__item" data-view="news" aria-label="Berita">
+      <svg><use href="#i-news"></use></svg><span>Berita</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="player-modal" id="playerModal" hidden>
+    <div class="player-modal__backdrop" data-close-player></div>
+    <div class="player-modal__panel" role="dialog" aria-modal="true" aria-labelledby="playerModalTitle">
+      <button class="player-modal__close" type="button" data-close-player aria-label="Tutup detail pemain">
+        <svg><use href="#i-x"></use></svg>
+      </button>
+      <div id="playerModalBody"></div>
+    </div>
+  </div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js" defer></script>
+</body>
+</html>
