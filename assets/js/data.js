@@ -8,7 +8,10 @@ window.BARCA_DATA = {
     "generatedLabel": "28 November 2026, 07.30 WIB",
     "source": "fcbarcelona.com (situs resmi)",
     "standingsUpdated": "27 November 2026, 21.54 CET",
-    "note": "Aplikasi penggemar tidak resmi. Data diambil dari situs resmi FC Barcelona."
+    "note": "Aplikasi penggemar tidak resmi. Data diambil dari situs resmi FC Barcelona.",
+    "liveUrl": "https://raw.githubusercontent.com/Alfiandi-ux/barca-matchday/main/assets/data/live.json",
+    "liveRefreshSeconds": 60,
+    "liveSource": "TheSportsDB (cache GitHub Actions)"
   },
   "nextMatchId": "138412",
   "fixtures": [

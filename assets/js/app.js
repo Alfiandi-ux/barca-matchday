@@ -8,9 +8,15 @@
     return;
   }
 
-  const { meta, fixtures, results, standings, news, players, squadMeta } = DATA;
+  let { meta, fixtures, results, standings, news, players, squadMeta } = DATA;
   const WIB = 'Asia/Jakarta';
   const REMINDER_KEY = 'fcb-matchday-reminders-v1';
+  const NOTIFIED_KEY = 'fcb-matchday-notified-v1';
+  const REMINDER_LEAD_MS = 30 * 60 * 1000;
+  const LIVE_REFRESH_MS = Math.max(30, Number(meta.liveRefreshSeconds) || 60) * 1000;
+  const LIVE_URL = (window.FCBAndroid && meta.liveUrl)
+    ? meta.liveUrl
+    : './assets/data/live.json';
   const VIEWS = ['matchday', 'fixtures', 'results', 'table', 'squad', 'news'];
   const TITLES = {
     matchday: 'FCB Matchday — Tracker FC Barcelona',
@@ -36,10 +42,19 @@
   };
 
   let countdownTimer = null;
+  let matchCountdownTimer = null;
+  let matchModalTimer = null;
   let toastTimer = null;
   let deferredInstall = null;
+  let liveTimer = null;
+  let liveInFlight = false;
+  let liveLastUpdated = null;
+  let currentMatchId = null;
+  let lastMatchFocused = null;
+  const webReminderTimers = new Map();
 
   const reminders = loadReminders();
+  const notified = loadNotified();
 
   const fmtDateLong = new Intl.DateTimeFormat('id-ID', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: WIB
@@ -194,6 +209,261 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Live match helpers                                                 */
+  /* ------------------------------------------------------------------ */
+
+  function teamKey(name) {
+    return String(name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\b(fc|cf|club)\b/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function isBarcaTeam(name) {
+    const key = teamKey(name);
+    return key === 'fc barcelona' || key === 'barcelona';
+  }
+
+  function eventMatches(match, event) {
+    if (!match || !event) return false;
+    if (match.id && event.id && match.id === event.id) return true;
+    if (match.sourceId && event.sourceId && match.sourceId === event.sourceId) return true;
+    return Math.abs(Number(match.ts) - Number(event.ts)) < 36 * 60 * 60 * 1000 &&
+      teamKey(match.home) === teamKey(event.home) &&
+      teamKey(match.away) === teamKey(event.away);
+  }
+
+  function findMatchById(id) {
+    if (!id) return null;
+    return fixtures.find((match) => match.id === id) ||
+      results.find((match) => match.id === id) ||
+      (state.next && state.next.id === id ? state.next : null);
+  }
+
+  function matchPhase(match) {
+    if (!match) return { key: 'upcoming', label: 'AKAN DATANG' };
+    const status = String(match.status || '').toLowerCase();
+    if (['live', '1h', '2h', 'ht', 'et', 'bt', 'p'].includes(status)) {
+      return { key: 'live', label: match.minute ? `LIVE ${match.minute}'` : 'LIVE' };
+    }
+    if (['postponed', 'cancelled', 'abandoned', 'awarded', 'walkover', 'suspended'].includes(status)) {
+      const labels = {
+        postponed: 'DITUNDA', cancelled: 'DIBATALKAN', abandoned: 'DIBATALKAN',
+        awarded: 'DIBERIKAN', walkover: 'WALKOVER', suspended: 'DITANGGUHKAN'
+      };
+      return { key: 'off', label: labels[status] || status.toUpperCase() };
+    }
+    if (match.result || match.score || ['finished', 'ft', 'aet', 'pen'].includes(status)) {
+      return { key: 'ft', label: 'SELESAI' };
+    }
+    if (match.tba) return { key: 'tba', label: 'TBA' };
+    return { key: 'upcoming', label: 'AKAN DATANG' };
+  }
+
+  function normalizeLiveStatus(value, hasScore) {
+    const raw = String(value || '').toUpperCase();
+    const map = {
+      FT: 'finished', AET: 'finished', PEN: 'finished', FINISHED: 'finished',
+      NS: 'scheduled', SCHEDULED: 'scheduled', TBA: 'scheduled',
+      PST: 'postponed', POSTPONED: 'postponed',
+      CANC: 'cancelled', CANCELLED: 'cancelled',
+      ABD: 'abandoned', ABANDONED: 'abandoned',
+      AWD: 'awarded', AWARDED: 'awarded',
+      WO: 'walkover', WALKOVER: 'walkover',
+      SUSP: 'suspended', SUSPENDED: 'suspended',
+      '1H': 'live', '2H': 'live', HT: 'live', ET: 'live', BT: 'live', P: 'live', LIVE: 'live'
+    };
+    if (map[raw]) return map[raw];
+    if (raw) return raw.toLowerCase();
+    return hasScore ? 'finished' : 'scheduled';
+  }
+
+  function scoreParts(match) {
+    if (!match) return null;
+    if (match.homeScore != null && match.awayScore != null) {
+      return [match.homeScore, match.awayScore];
+    }
+    if (match.score && String(match.score).includes('-')) {
+      return String(match.score).split('-').map((part) => Number(part.trim()));
+    }
+    return null;
+  }
+
+  function scoreText(match) {
+    const parts = scoreParts(match);
+    return parts ? `${parts[0]}–${parts[1]}` : '';
+  }
+
+  function deriveOutcome(match) {
+    const parts = scoreParts(match);
+    if (!parts || parts.some((part) => !Number.isFinite(part))) return;
+    const barcaIsHome = teamKey(match.home) === teamKey('FC Barcelona');
+    const barcaGoals = barcaIsHome ? parts[0] : parts[1];
+    const oppGoals = barcaIsHome ? parts[1] : parts[0];
+    match.barcaGoals = barcaGoals;
+    match.oppGoals = oppGoals;
+    match.opponent = barcaIsHome ? match.away : match.home;
+    match.venueType = barcaIsHome ? 'Kandang' : 'Tandang';
+    match.result = barcaGoals > oppGoals ? 'W' : barcaGoals < oppGoals ? 'L' : 'D';
+    match.score = `${parts[0]} - ${parts[1]}`;
+  }
+
+  function applyLiveEvent(event) {
+    if (!event || !Number.isFinite(Number(event.ts))) return;
+    const barcaKey = teamKey('FC Barcelona');
+    if (teamKey(event.home) !== barcaKey && teamKey(event.away) !== barcaKey) return;
+    const hasScore = event.homeScore != null && event.awayScore != null;
+    const normalized = {
+      ...event,
+      ts: Number(event.ts),
+      comp: event.comp || 'La Liga',
+      stage: event.stage || '',
+      status: normalizeLiveStatus(event.status, hasScore),
+      tba: false
+    };
+    if (!hasScore) {
+      normalized.score = null;
+      normalized.result = null;
+      normalized.barcaGoals = null;
+      normalized.oppGoals = null;
+    }
+
+    let existing = null;
+    for (const list of [fixtures, results]) {
+      const index = list.findIndex((match) => eventMatches(match, normalized));
+      if (index >= 0) {
+        existing = list.splice(index, 1)[0];
+        break;
+      }
+    }
+
+    const merged = { ...(existing || {}), ...normalized };
+    deriveOutcome(merged);
+
+    const isFinished = ['finished', 'awarded', 'walkover', 'ft', 'aet', 'pen'].includes(merged.status);
+    if (isFinished) {
+      if (!merged.result) deriveOutcome(merged);
+      results.push(merged);
+    } else {
+      fixtures.push(merged);
+    }
+  }
+
+  function mergeStandings(base, incoming) {
+    if (!Array.isArray(incoming) || !incoming.length) return base;
+    const map = new Map();
+    for (const row of base || []) map.set(teamKey(row.team), { ...row });
+    for (const row of incoming) {
+      const key = teamKey(row.team);
+      map.set(key, { ...(map.get(key) || {}), ...row });
+    }
+    const rows = [...map.values()].sort((a, b) => {
+      const pts = (Number(b.pts) || 0) - (Number(a.pts) || 0);
+      if (pts) return pts;
+      const gd = (Number(b.gd) || 0) - (Number(a.gd) || 0);
+      if (gd) return gd;
+      const gf = (Number(b.gf) || 0) - (Number(a.gf) || 0);
+      if (gf) return gf;
+      return (Number(a.pos) || 999) - (Number(b.pos) || 999);
+    });
+    return rows.map((row, index) => ({ ...row, pos: index + 1 }));
+  }
+
+  function mergeLivePayload(payload) {
+    if (!payload || typeof payload !== 'object') return false;
+    const events = Array.isArray(payload.events) ? payload.events : [];
+    for (const event of events) applyLiveEvent(event);
+
+    fixtures.sort((a, b) => a.ts - b.ts);
+    results.sort((a, b) => b.ts - a.ts);
+
+    if (Array.isArray(payload.standings) && payload.standings.length) {
+      standings = mergeStandings(standings, payload.standings);
+    }
+    if (payload.season && payload.season.league) {
+      DATA.season = payload.season;
+    }
+    if (payload.updatedAt) {
+      meta.liveUpdated = payload.updatedAt;
+      liveLastUpdated = payload.updatedAt;
+    }
+    return true;
+  }
+
+  function updateLiveIndicator(stateName, label) {
+    const element = $('#liveStatus');
+    if (!element) return;
+    const states = {
+      idle: 'LIVE',
+      loading: 'SYNC',
+      fresh: 'LIVE',
+      live: 'LIVE',
+      offline: 'STATIS'
+    };
+    element.dataset.state = stateName;
+    element.textContent = label || states[stateName] || 'LIVE';
+    element.title = meta.liveUpdated
+      ? `Data live diperbarui ${fmtTime.format(new Date(meta.liveUpdated))} WIB`
+      : 'Data live dari TheSportsDB';
+  }
+
+  async function fetchLivePayload() {
+    if (window.FCBAndroid && typeof window.FCBAndroid.fetchJson === 'function' && meta.liveUrl) {
+      const text = window.FCBAndroid.fetchJson(meta.liveUrl);
+      if (text) return JSON.parse(text);
+    }
+    const response = await fetch(`${LIVE_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  async function refreshLive() {
+    if (liveInFlight || document.hidden) return;
+    liveInFlight = true;
+    updateLiveIndicator('loading');
+    try {
+      const payload = await fetchLivePayload();
+      if (payload && payload.updatedAt !== liveLastUpdated) {
+        mergeLivePayload(payload);
+        state.next = pickNextMatch();
+        renderAll();
+        refreshOpenMatchModal();
+        syncAllReminders();
+        updateLiveIndicator(hasLiveMatch() ? 'live' : 'fresh');
+        toast('Data live diperbarui.');
+      } else {
+        updateLiveIndicator(hasLiveMatch() ? 'live' : 'fresh');
+      }
+    } catch (error) {
+      updateLiveIndicator('offline');
+    } finally {
+      liveInFlight = false;
+    }
+  }
+
+  function hasLiveMatch() {
+    return fixtures.some((match) => matchPhase(match).key === 'live');
+  }
+
+  function startLiveRefresh() {
+    refreshLive();
+    window.clearInterval(liveTimer);
+    liveTimer = window.setInterval(() => {
+      refreshLive();
+      checkDueWebReminders();
+    }, LIVE_REFRESH_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        refreshLive();
+        checkDueWebReminders();
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Storage                                                            */
   /* ------------------------------------------------------------------ */
 
@@ -212,6 +482,24 @@
       window.localStorage.setItem(REMINDER_KEY, JSON.stringify(Array.from(reminders)));
     } catch (error) {
       /* localStorage bisa diblokir; pengingat tetap hidup selama sesi. */
+    }
+  }
+
+  function loadNotified() {
+    try {
+      const raw = window.localStorage.getItem(NOTIFIED_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch (error) {
+      return new Set();
+    }
+  }
+
+  function saveNotified() {
+    try {
+      window.localStorage.setItem(NOTIFIED_KEY, JSON.stringify(Array.from(notified)));
+    } catch (error) {
+      /* abaikan */
     }
   }
 
@@ -235,8 +523,11 @@
   function pickNextMatch() {
     const now = Date.now();
     const liveWindow = 2 * 60 * 60 * 1000;
-    const upcoming = fixtures.filter((fixture) => fixture.ts + liveWindow > now);
-    return upcoming[0] || fixtures[fixtures.length - 1];
+    const upcoming = fixtures
+      .filter((fixture) => !['cancelled', 'abandoned', 'walkover'].includes(fixture.status))
+      .filter((fixture) => fixture.ts + liveWindow > now)
+      .sort((a, b) => a.ts - b.ts);
+    return upcoming[0] || results[0] || fixtures[fixtures.length - 1] || null;
   }
 
   function renderTicker() {
@@ -248,9 +539,16 @@
     const track = $('#tickerTrack');
     if (!track) return;
 
-    const nextTime = next.tba ? 'TBA' : `${timeLabel(next)} WIB`;
+    let nextText = 'Jadwal belum tersedia';
+    if (next) {
+      const phase = matchPhase(next);
+      const when = phase.key === 'live' || phase.key === 'ft'
+        ? scoreText(next)
+        : `${fmtDateShort.format(parseDate(next.ts))} · ${next.tba ? 'TBA' : `${timeLabel(next)} WIB`}`;
+      nextText = `<b>${esc(shortName(next.home))} vs ${esc(shortName(next.away))}</b> · ${esc(when)}`;
+    }
     const items = [
-      `<span class="ticker__item">Berikutnya: <b>${esc(shortName(next.home))} vs ${esc(shortName(next.away))}</b> · ${esc(fmtDateShort.format(parseDate(next.ts)))} · ${esc(nextTime)}</span>`,
+      `<span class="ticker__item">${next && matchPhase(next).key === 'live' ? 'LIVE' : 'Berikutnya'}: ${nextText}</span>`,
       `<span class="ticker__item">LaLiga: <b>#${league.pos}</b> · ${league.pts} poin · ${league.gd > 0 ? '+' : ''}${league.gd}</span>`,
       `<span class="ticker__item"><b class="up">${wins} kemenangan</b> dalam 5 laga terakhir</span>`,
       `<span class="ticker__item">Berita: <b>${esc(latest ? latest.title : '—')}</b></span>`
@@ -264,47 +562,75 @@
     const card = $('#nextCard');
     if (!card) return;
 
-    const homeIsBarca = next.home === 'FC Barcelona';
+    if (!next) {
+      card.innerHTML = '<div class="empty"><strong>Belum ada jadwal</strong><span>Data pertandingan belum tersedia.</span></div>';
+      return;
+    }
+
+    const homeIsBarca = isBarcaTeam(next.home);
     const isHome = homeIsBarca;
     const comp = compInfo(next.comp, next.stage);
     const date = fmtDateLong.format(parseDate(next.ts));
     const kickoff = next.tba ? 'TBA' : `${timeLabel(next)} WIB`;
-    const note = next.tba
-      ? 'Tanggal sudah ada, waktu kick-off belum diumumkan. Cek kembali mendekati hari pertandingan.'
-      : `Kick-off ${kickoff}. Hitung mundur diperbarui otomatis setiap detik.`;
+    const phase = matchPhase(next);
+    const score = scoreText(next);
+    const isLive = phase.key === 'live';
+    const isFinished = phase.key === 'ft';
     const active = reminders.has(next.id);
-    const countdownHTML = next.tba
-      ? `<div class="countdown countdown--tba">
-           <div class="countdown__box">
-             <span class="countdown__num">TBA</span>
-             <span class="countdown__label">Waktu kick-off menyusul</span>
-           </div>
+    const label = isLive ? 'Laga live' : isFinished ? 'Laga terakhir' : 'Laga berikutnya';
+    const note = isLive
+      ? 'Skor dan status diperbarui otomatis. Buka detail laga untuk informasi lengkap.'
+      : isFinished
+        ? 'Laga sudah selesai. Lihat detail atau Match Center untuk statistik lengkap.'
+        : next.tba
+          ? 'Tanggal sudah ada, waktu kick-off belum diumumkan. Cek kembali mendekati hari pertandingan.'
+          : `Kick-off ${kickoff}. Hitung mundur diperbarui otomatis setiap detik.`;
+
+    const middleHTML = score
+      ? `<span class="teams__score">${esc(score)}</span><span class="teams__time">${isLive ? 'LIVE' : 'FT'}</span>`
+      : `<span class="teams__vs">VS</span><span class="teams__time">${esc(kickoff)}</span>`;
+
+    const countdownHTML = score
+      ? `<div class="next-card__status">
+           <span class="match-status match-status--${phase.key}">${esc(phase.label)}</span>
+           <span>${isLive ? 'Skor diperbarui otomatis' : 'Laga selesai'}</span>
          </div>`
-      : `<div class="countdown" aria-label="Hitung mundur kick-off">
-           <div class="countdown__box"><span class="countdown__num" id="cd-d">0</span><span class="countdown__label">Hari</span></div>
-           <div class="countdown__box"><span class="countdown__num" id="cd-h">00</span><span class="countdown__label">Jam</span></div>
-           <div class="countdown__box"><span class="countdown__num" id="cd-m">00</span><span class="countdown__label">Menit</span></div>
-           <div class="countdown__box"><span class="countdown__num" id="cd-s">00</span><span class="countdown__label">Detik</span></div>
-         </div>`;
+      : phase.key === 'off'
+        ? `<div class="next-card__status">
+             <span class="match-status match-status--off">${esc(phase.label)}</span>
+             <span>Jadwal baru menyusul</span>
+           </div>`
+        : next.tba
+          ? `<div class="countdown countdown--tba">
+               <div class="countdown__box">
+                 <span class="countdown__num">TBA</span>
+                 <span class="countdown__label">Waktu kick-off menyusul</span>
+               </div>
+             </div>`
+          : `<div class="countdown" aria-label="Hitung mundur kick-off">
+               <div class="countdown__box"><span class="countdown__num" id="cd-d">0</span><span class="countdown__label">Hari</span></div>
+               <div class="countdown__box"><span class="countdown__num" id="cd-h">00</span><span class="countdown__label">Jam</span></div>
+               <div class="countdown__box"><span class="countdown__num" id="cd-m">00</span><span class="countdown__label">Menit</span></div>
+               <div class="countdown__box"><span class="countdown__num" id="cd-s">00</span><span class="countdown__label">Detik</span></div>
+             </div>`;
 
     card.innerHTML = `
       <div class="next-card__top">
-        <span class="pill pill--accent"><span class="pulse-dot"></span> Laga berikutnya</span>
+        <span class="pill ${isLive ? 'pill--live' : 'pill--accent'}"><span class="pulse-dot"></span> ${esc(label)}</span>
         <span class="pill">${esc(comp.label)}${next.stage ? ' · ' + esc(next.stage) : ''}</span>
         <span class="pill pill--subtle">${isHome ? 'Kandang' : 'Tandang'}</span>
       </div>
 
       <div class="teams">
-        <div class="team ${next.home === 'FC Barcelona' ? 'team--barca' : ''}">
+        <div class="team ${isBarcaTeam(next.home) ? 'team--barca' : ''}">
           <div class="team__badge">${badgeHTML(next.homeCode, next.home, true)}</div>
           <div class="team__name">${esc(shortName(next.home))}</div>
           <div class="team__role">Tuan rumah</div>
         </div>
         <div class="teams__middle">
-          <span class="teams__vs">VS</span>
-          <span class="teams__time">${esc(kickoff)}</span>
+          ${middleHTML}
         </div>
-        <div class="team ${next.away === 'FC Barcelona' ? 'team--barca' : ''}">
+        <div class="team ${isBarcaTeam(next.away) ? 'team--barca' : ''}">
           <div class="team__badge">${badgeHTML(next.awayCode, next.away, true)}</div>
           <div class="team__name">${esc(shortName(next.away))}</div>
           <div class="team__role">Tandang</div>
@@ -338,6 +664,9 @@
         <button class="btn btn--ghost" data-ics="${esc(next.id)}">
           <svg><use href="#i-download"></use></svg> Simpan .ics
         </button>
+        <button class="btn btn--ghost" data-match="${esc(next.id)}">
+          <svg><use href="#i-arrow"></use></svg> Detail laga
+        </button>
         <a class="btn btn--ghost" href="${esc(next.url)}" target="_blank" rel="noopener noreferrer">
           Match Center <svg><use href="#i-external"></use></svg>
         </a>
@@ -345,7 +674,14 @@
       <p class="next-card__note">${esc(note)}</p>
     `;
 
-    startCountdown();
+    if (score) {
+      if (countdownTimer) {
+        window.clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+    } else {
+      startCountdown();
+    }
   }
 
   function startCountdown() {
@@ -418,7 +754,11 @@
   function renderLeagueCard() {
     const card = $('#leagueCard');
     if (!card) return;
-    const barca = standings.find((team) => team.team === 'FC Barcelona');
+    const barca = standings.find((team) => isBarcaTeam(team.team));
+    if (!barca) {
+      card.innerHTML = '<div class="empty"><strong>Klasemen belum tersedia</strong><span>Data akan muncul setelah pembaruan berikutnya.</span></div>';
+      return;
+    }
     const topThree = standings.slice(0, 3);
     const second = standings[1];
     const gap = second ? barca.pts - second.pts : 0;
@@ -443,7 +783,7 @@
       </div>
       <div class="league-mini">
         ${topThree.map((team) => `
-          <div class="league-mini__row ${team.team === 'FC Barcelona' ? 'is-barca' : ''}">
+          <div class="league-mini__row ${isBarcaTeam(team.team) ? 'is-barca' : ''}">
             <span class="league-mini__pos">${team.pos}</span>
             ${badgeHTML(team.code, team.team)}
             <span class="league-mini__name">${esc(shortName(team.team))}</span>
@@ -482,7 +822,15 @@
   function renderUpcoming() {
     const grid = $('#upcomingGrid');
     if (!grid) return;
-    const upcoming = fixtures.filter((fixture) => fixture.ts > state.next.ts).slice(0, 3);
+    if (!state.next) {
+      grid.innerHTML = '<div class="empty"><strong>Belum ada laga berikutnya</strong><span>Jadwal baru akan diperbarui setelah drawing.</span></div>';
+      return;
+    }
+    const now = Date.now();
+    const upcoming = fixtures
+      .filter((fixture) => fixture.ts > state.next.ts)
+      .filter((fixture) => !(matchPhase(fixture).key === 'upcoming' && fixture.ts + 3 * 60 * 60 * 1000 < now))
+      .slice(0, 3);
 
     if (!upcoming.length) {
       grid.innerHTML = '<div class="empty"><strong>Belum ada laga berikutnya</strong><span>Jadwal baru akan diperbarui setelah drawing.</span></div>';
@@ -502,20 +850,25 @@
             <span class="upcoming__comp">${esc(comp.short)}</span>
           </div>
           <div class="upcoming__teams">
-            <div class="upcoming__team ${fixture.home === 'FC Barcelona' ? 'upcoming__team--barca' : ''}">
+            <div class="upcoming__team ${isBarcaTeam(fixture.home) ? 'upcoming__team--barca' : ''}">
               ${badgeHTML(fixture.homeCode, fixture.home)}
               <span>${esc(shortName(fixture.home))}</span>
             </div>
-            <div class="upcoming__team ${fixture.away === 'FC Barcelona' ? 'upcoming__team--barca' : ''}">
+            <div class="upcoming__team ${isBarcaTeam(fixture.away) ? 'upcoming__team--barca' : ''}">
               ${badgeHTML(fixture.awayCode, fixture.away)}
               <span>${esc(shortName(fixture.away))}</span>
             </div>
           </div>
           <div class="upcoming__bottom">
             <span class="upcoming__time"><b>${esc(time)}</b> ${fixture.tba ? '' : 'WIB'}</span>
-            <button class="icon-btn icon-btn--sm ${active ? 'is-saved' : ''}" data-remind="${esc(fixture.id)}" aria-pressed="${active}" aria-label="${active ? 'Hapus pengingat' : 'Ingatkan saya'}" title="${active ? 'Hapus pengingat' : 'Ingatkan saya'}">
-              <svg><use href="#i-bell"></use></svg>
-            </button>
+            <span class="upcoming__actions">
+              <button class="icon-btn icon-btn--sm" data-match="${esc(fixture.id)}" aria-label="Detail laga" title="Detail laga">
+                <svg><use href="#i-arrow"></use></svg>
+              </button>
+              <button class="icon-btn icon-btn--sm ${active ? 'is-saved' : ''}" data-remind="${esc(fixture.id)}" aria-pressed="${active}" aria-label="${active ? 'Hapus pengingat' : 'Ingatkan saya'}" title="${active ? 'Hapus pengingat' : 'Ingatkan saya'}">
+                <svg><use href="#i-bell"></use></svg>
+              </button>
+            </span>
           </div>
         </article>
       `;
@@ -526,7 +879,11 @@
     const card = $('#opponentCard');
     if (!card) return;
     const next = state.next;
-    const homeIsBarca = next.home === 'FC Barcelona';
+    if (!next) {
+      card.innerHTML = '<div class="empty"><strong>Belum ada lawan</strong><span>Profil lawan muncul setelah jadwal berikutnya tersedia.</span></div>';
+      return;
+    }
+    const homeIsBarca = isBarcaTeam(next.home);
     const opponent = homeIsBarca ? next.away : next.home;
     const code = homeIsBarca ? next.awayCode : next.homeCode;
     const row = standings.find((team) => team.team === opponent);
@@ -588,16 +945,20 @@
       </button>
     `).join('');
 
-    container.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-comp]');
-      if (!button) return;
-      state.fixtureComp = button.dataset.comp;
-      $$('.chip', container).forEach((chip) => chip.classList.toggle('is-active', chip === button));
-      renderFixtures();
-    });
+    if (container.dataset.bound !== '1') {
+      container.dataset.bound = '1';
+      container.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-comp]');
+        if (!button) return;
+        state.fixtureComp = button.dataset.comp;
+        $$('.chip', container).forEach((chip) => chip.classList.toggle('is-active', chip === button));
+        renderFixtures();
+      });
+    }
 
     const venueContainer = $('#fixtureVenueFilters');
-    if (venueContainer) {
+    if (venueContainer && venueContainer.dataset.bound !== '1') {
+      venueContainer.dataset.bound = '1';
       venueContainer.addEventListener('click', (event) => {
         const button = event.target.closest('[data-venue]');
         if (!button) return;
@@ -612,10 +973,12 @@
     const container = $('#fixtureList');
     if (!container) return;
 
+    const now = Date.now();
     const filtered = fixtures.filter((fixture) => {
+      if (matchPhase(fixture).key === 'upcoming' && fixture.ts + 3 * 60 * 60 * 1000 < now) return false;
       if (!compMatches(fixture, state.fixtureComp)) return false;
-      if (state.fixtureVenue === 'home' && fixture.home !== 'FC Barcelona') return false;
-      if (state.fixtureVenue === 'away' && fixture.away !== 'FC Barcelona') return false;
+      if (state.fixtureVenue === 'home' && !isBarcaTeam(fixture.home)) return false;
+      if (state.fixtureVenue === 'away' && !isBarcaTeam(fixture.away)) return false;
       return true;
     });
 
@@ -648,8 +1011,8 @@
     const comp = compInfo(fixture.comp, fixture.stage);
     const time = timeLabel(fixture);
     const active = reminders.has(fixture.id);
-    const homeBarca = fixture.home === 'FC Barcelona';
-    const awayBarca = fixture.away === 'FC Barcelona';
+    const homeBarca = isBarcaTeam(fixture.home);
+    const awayBarca = isBarcaTeam(fixture.away);
 
     return `
       <article class="fixture ${active ? 'is-reminded' : ''}" data-fixture="${esc(fixture.id)}">
@@ -686,6 +1049,9 @@
         </div>
         <div class="fixture__actions">
           ${reminderIconButton(fixture.id)}
+          <button class="icon-btn icon-btn--sm" data-match="${esc(fixture.id)}" aria-label="Detail laga" title="Detail laga">
+            <svg><use href="#i-arrow"></use></svg>
+          </button>
           <button class="icon-btn icon-btn--sm" data-ics="${esc(fixture.id)}" aria-label="Unduh kalender" title="Unduh .ics">
             <svg><use href="#i-download"></use></svg>
           </button>
@@ -717,13 +1083,16 @@
       </button>
     `).join('');
 
-    container.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-result-comp]');
-      if (!button) return;
-      state.resultComp = button.dataset.resultComp;
-      $$('.chip', container).forEach((chip) => chip.classList.toggle('is-active', chip === button));
-      renderResults();
-    });
+    if (container.dataset.bound !== '1') {
+      container.dataset.bound = '1';
+      container.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-result-comp]');
+        if (!button) return;
+        state.resultComp = button.dataset.resultComp;
+        $$('.chip', container).forEach((chip) => chip.classList.toggle('is-active', chip === button));
+        renderResults();
+      });
+    }
   }
 
   function renderResults() {
@@ -760,8 +1129,8 @@
     const date = dateParts(item.ts);
     const comp = compInfo(item.comp, item.stage);
     const [homeGoals, awayGoals] = (item.score || '0 - 0').split('-').map((value) => value.trim());
-    const homeBarca = item.home === 'FC Barcelona';
-    const awayBarca = item.away === 'FC Barcelona';
+    const homeBarca = isBarcaTeam(item.home);
+    const awayBarca = isBarcaTeam(item.away);
 
     return `
       <article class="result">
@@ -790,9 +1159,14 @@
           </div>
         </div>
         <div class="result__venue">${esc(item.venue || '')}</div>
-        <a class="icon-btn icon-btn--sm" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Buka Match Center" title="Match Center">
-          <svg><use href="#i-external"></use></svg>
-        </a>
+        <span class="result__actions">
+          <button class="icon-btn icon-btn--sm" data-match="${esc(item.id)}" aria-label="Detail laga" title="Detail laga">
+            <svg><use href="#i-arrow"></use></svg>
+          </button>
+          <a class="icon-btn icon-btn--sm" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Buka Match Center" title="Match Center">
+            <svg><use href="#i-external"></use></svg>
+          </a>
+        </span>
       </article>
     `;
   }
@@ -804,7 +1178,7 @@
   function renderStandings() {
     const body = $('#standingsBody');
     if (!body) return;
-    const barca = standings.find((team) => team.team === 'FC Barcelona');
+    const barca = standings.find((team) => isBarcaTeam(team.team));
 
     const updated = $('#standingsUpdated');
     if (updated) updated.textContent = `Diperbarui ${meta.standingsUpdated}`;
@@ -812,7 +1186,7 @@
     body.innerHTML = standings.map((team) => {
       const zone = team.pos <= 4 ? 'ucl' : team.pos === 5 ? 'uel' : team.pos >= 18 ? 'rel' : '';
       return `
-        <tr class="${team.team === 'FC Barcelona' ? 'is-barca' : ''}">
+        <tr class="${isBarcaTeam(team.team) ? 'is-barca' : ''}">
           <td>
             <span class="pos-cell">
               <i class="zone-dot ${zone ? 'zone-dot--' + zone : ''}"></i>${team.pos}
@@ -1002,16 +1376,20 @@
       </button>
     `).join('');
 
-    container.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-squad-pos]');
-      if (!button) return;
-      state.squadPos = button.dataset.squadPos;
-      $$('.chip', container).forEach((chip) => chip.classList.toggle('is-active', chip === button));
-      renderPlayers();
-    });
+    if (container.dataset.bound !== '1') {
+      container.dataset.bound = '1';
+      container.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-squad-pos]');
+        if (!button) return;
+        state.squadPos = button.dataset.squadPos;
+        $$('.chip', container).forEach((chip) => chip.classList.toggle('is-active', chip === button));
+        renderPlayers();
+      });
+    }
 
     const sortContainer = $('#squadSort');
-    if (sortContainer) {
+    if (sortContainer && sortContainer.dataset.bound !== '1') {
+      sortContainer.dataset.bound = '1';
       sortContainer.addEventListener('click', (event) => {
         const button = event.target.closest('[data-sort]');
         if (!button) return;
@@ -1203,8 +1581,248 @@
     if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Match detail modal                                                 */
+  /* ------------------------------------------------------------------ */
+
+  function matchFormFor(team) {
+    const row = standings.find((item) => item.team === team);
+    return row ? row.form : [];
+  }
+
+  function matchDetailHTML(match) {
+    const phase = matchPhase(match);
+    const score = scoreText(match);
+    const comp = compInfo(match.comp, match.stage);
+    const homeIsBarca = isBarcaTeam(match.home);
+    const date = fmtDateLong.format(parseDate(match.ts));
+    const kickoff = match.tba ? 'TBA' : `${timeLabel(match)} WIB`;
+    const homeForm = matchFormFor(match.home);
+    const awayForm = matchFormFor(match.away);
+    const active = reminders.has(match.id);
+    const countdown = phase.key === 'upcoming' && !score && !match.tba
+      ? `<div class="match-detail__countdown" aria-label="Hitung mundur kick-off">
+           <div><b id="md-d">0</b><span>Hari</span></div>
+           <div><b id="md-h">00</b><span>Jam</span></div>
+           <div><b id="md-m">00</b><span>Menit</span></div>
+           <div><b id="md-s">00</b><span>Detik</span></div>
+         </div>`
+      : '';
+
+    const metaRows = [
+      ['Kompetisi', comp.label],
+      ['Fase', match.stage || '—'],
+      ['Venue', match.venue || 'Belum diumumkan'],
+      ['Status', phase.label]
+    ];
+    if (match.referee) metaRows.push(['Wasit', match.referee]);
+    if (match.attendance) metaRows.push(['Penonton', Number(match.attendance).toLocaleString('id-ID')]);
+
+    const eventRows = Array.isArray(match.events) && match.events.length
+      ? `<div class="match-detail__section">
+           <h3>Jalannya pertandingan</h3>
+           <ol class="match-timeline">
+             ${match.events.map((event) => `
+               <li>
+                 <b>${esc(event.minute != null ? `${event.minute}'` : '•')}</b>
+                 <span>${esc(event.player || event.detail || event.type || 'Kejadian')}</span>
+                 ${event.team ? `<small>${esc(shortName(event.team))}</small>` : ''}
+               </li>
+             `).join('')}
+           </ol>
+         </div>`
+      : '';
+
+    const statRows = match.stats && typeof match.stats === 'object'
+      ? `<div class="match-detail__section">
+           <h3>Statistik laga</h3>
+           ${Object.entries(match.stats).map(([label, values]) => {
+             if (!Array.isArray(values) || values.length < 2) return '';
+             const [homeValue, awayValue] = values;
+             const max = Math.max(Number(homeValue) || 0, Number(awayValue) || 0, 1);
+             return `<div class="match-stat">
+               <span>${esc(homeValue)}</span>
+               <div class="match-stat__bars">
+                 <i style="width:${Math.round((Number(homeValue) || 0) / max * 100)}%"></i>
+                 <i style="width:${Math.round((Number(awayValue) || 0) / max * 100)}%"></i>
+               </div>
+               <span>${esc(awayValue)}</span>
+               <small>${esc(label)}</small>
+             </div>`;
+           }).join('')}
+         </div>`
+      : '';
+
+    const lineupRows = match.lineups && (match.lineups.home || match.lineups.away)
+      ? `<div class="match-detail__section">
+           <h3>Starting XI</h3>
+           <div class="match-lineups">
+             <div><b>${esc(shortName(match.home))}</b>${(match.lineups.home || []).map((name) => `<span>${esc(name)}</span>`).join('')}</div>
+             <div><b>${esc(shortName(match.away))}</b>${(match.lineups.away || []).map((name) => `<span>${esc(name)}</span>`).join('')}</div>
+           </div>
+         </div>`
+      : '';
+
+    const detailNote = (!match.events && !match.stats && !match.lineups)
+      ? `<p class="match-detail__note">Statistik detail (lineup, possession, shots) tersedia di Match Center resmi. Data live di sini mencakup skor, status, venue, dan form terbaru.</p>`
+      : '';
+
+    return `
+      <div class="match-detail__top">
+        <span class="pill">${esc(comp.label)}${match.stage ? ' · ' + esc(match.stage) : ''}</span>
+        <span class="match-status match-status--${phase.key}">${esc(phase.label)}</span>
+      </div>
+
+      <h2 id="matchModalTitle">${esc(shortName(match.home))} vs ${esc(shortName(match.away))}</h2>
+      <p class="match-detail__date">${esc(date)} · ${esc(kickoff)}${match.venue ? ' · ' + esc(match.venue) : ''}</p>
+
+      <div class="match-detail__board">
+        <div class="match-detail__team ${homeIsBarca ? 'is-barca' : ''}">
+          ${badgeHTML(match.homeCode, match.home, true)}
+          <strong>${esc(shortName(match.home))}</strong>
+          <small>Tuan rumah</small>
+        </div>
+        <div class="match-detail__middle">
+          ${score ? `<b>${esc(score)}</b><small>${esc(phase.label)}</small>` : `<b>VS</b><small>${esc(kickoff)}</small>`}
+        </div>
+        <div class="match-detail__team ${!homeIsBarca ? 'is-barca' : ''}">
+          ${badgeHTML(match.awayCode, match.away, true)}
+          <strong>${esc(shortName(match.away))}</strong>
+          <small>Tandang</small>
+        </div>
+      </div>
+
+      ${countdown}
+
+      <div class="match-detail__meta">
+        ${metaRows.map(([label, value]) => `
+          <div><span>${esc(label)}</span><b>${esc(value)}</b></div>
+        `).join('')}
+      </div>
+
+      <div class="match-detail__section">
+        <h3>Form 5 laga</h3>
+        <div class="match-detail__form">
+          <div>
+            <span>${esc(shortName(match.home))}</span>
+            <div class="form-pills">${homeForm.length ? formPills(homeForm) : '<i class="muted">Belum ada data</i>'}</div>
+          </div>
+          <div>
+            <span>${esc(shortName(match.away))}</span>
+            <div class="form-pills">${awayForm.length ? formPills(awayForm) : '<i class="muted">Belum ada data</i>'}</div>
+          </div>
+        </div>
+      </div>
+
+      ${eventRows}
+      ${statRows}
+      ${lineupRows}
+      ${detailNote}
+
+      <div class="match-detail__actions">
+        ${['ft', 'off', 'live'].includes(phase.key) ? '' : `
+          <button class="btn btn--primary ${active ? 'is-saved' : ''}" data-remind="${esc(match.id)}" aria-pressed="${active}">
+            <svg><use href="#i-bell"></use></svg>
+            <span class="remind-label">${active ? 'Pengingat aktif' : 'Ingatkan saya'}</span>
+          </button>
+        `}
+        <button class="btn btn--ghost" data-ics="${esc(match.id)}">
+          <svg><use href="#i-download"></use></svg> Simpan .ics
+        </button>
+        ${match.video ? `<a class="btn btn--ghost" href="${esc(match.video)}" target="_blank" rel="noopener noreferrer">Highlight <svg><use href="#i-external"></use></svg></a>` : ''}
+        <a class="btn btn--ghost" href="${esc(match.url)}" target="_blank" rel="noopener noreferrer">
+          Match Center <svg><use href="#i-external"></use></svg>
+        </a>
+      </div>
+      <p class="match-detail__source">Sumber: ${esc(match.source || 'fcbarcelona.com')}${match.minute ? ` · menit ${esc(match.minute)}` : ''}</p>
+    `;
+  }
+
+  function startMatchModalCountdown(match) {
+    if (matchCountdownTimer) {
+      window.clearInterval(matchCountdownTimer);
+      matchCountdownTimer = null;
+    }
+    if (!match || scoreText(match) || match.tba) return;
+
+    const days = $('#md-d');
+    const hours = $('#md-h');
+    const minutes = $('#md-m');
+    const seconds = $('#md-s');
+    if (!days || !hours || !minutes || !seconds) return;
+
+    const target = Number(match.ts);
+    const tick = () => {
+      const diff = Math.max(0, target - Date.now());
+      days.textContent = String(Math.floor(diff / 86400000));
+      hours.textContent = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
+      minutes.textContent = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+      seconds.textContent = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+      if (diff <= 0 && matchCountdownTimer) {
+        window.clearInterval(matchCountdownTimer);
+        matchCountdownTimer = null;
+        refreshLive();
+      }
+    };
+    tick();
+    if (target > Date.now()) matchCountdownTimer = window.setInterval(tick, 1000);
+  }
+
+  function refreshOpenMatchModal() {
+    if (!currentMatchId) return;
+    const modal = $('#matchModal');
+    const body = $('#matchModalBody');
+    const match = findMatchById(currentMatchId);
+    if (!modal || modal.hidden || !body || !match) return;
+    body.innerHTML = matchDetailHTML(match);
+    syncReminderButtons();
+    startMatchModalCountdown(match);
+  }
+
+  function openMatchModal(id) {
+    const match = findMatchById(id);
+    const modal = $('#matchModal');
+    const body = $('#matchModalBody');
+    if (!match || !modal || !body) return;
+
+    lastMatchFocused = document.activeElement;
+    closePlayerModal();
+    window.clearTimeout(matchModalTimer);
+    currentMatchId = id;
+    body.innerHTML = matchDetailHTML(match);
+    modal.hidden = false;
+    document.body.classList.add('is-modal-open');
+    syncReminderButtons();
+    startMatchModalCountdown(match);
+    const closeButton = $('.player-modal__close', modal);
+    if (closeButton) closeButton.focus();
+    window.requestAnimationFrame(() => modal.classList.add('is-open'));
+  }
+
+  function closeMatchModal() {
+    const modal = $('#matchModal');
+    const body = $('#matchModalBody');
+    if (!modal || modal.hidden) return;
+    modal.classList.remove('is-open');
+    document.body.classList.remove('is-modal-open');
+    window.clearInterval(matchCountdownTimer);
+    matchCountdownTimer = null;
+    currentMatchId = null;
+    window.clearTimeout(matchModalTimer);
+    matchModalTimer = window.setTimeout(() => {
+      modal.hidden = true;
+      if (body) body.innerHTML = '';
+    }, 180);
+    if (lastMatchFocused && typeof lastMatchFocused.focus === 'function') lastMatchFocused.focus();
+  }
+
   /* Dipakai wrapper Android untuk tombol kembali perangkat. */
   window.androidBack = function () {
+    const matchModal = $('#matchModal');
+    if (matchModal && !matchModal.hidden) {
+      closeMatchModal();
+      return 'handled';
+    }
     const modal = $('#playerModal');
     if (modal && !modal.hidden) {
       closePlayerModal();
@@ -1240,16 +1858,20 @@
       </button>
     `).join('');
 
-    container.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-news-cat]');
-      if (!button) return;
-      state.newsCat = button.dataset.newsCat;
-      $$('.chip', container).forEach((chip) => chip.classList.toggle('is-active', chip === button));
-      renderNews();
-    });
+    if (container.dataset.bound !== '1') {
+      container.dataset.bound = '1';
+      container.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-news-cat]');
+        if (!button) return;
+        state.newsCat = button.dataset.newsCat;
+        $$('.chip', container).forEach((chip) => chip.classList.toggle('is-active', chip === button));
+        renderNews();
+      });
+    }
 
     const search = $('#newsSearch');
-    if (search) {
+    if (search && search.dataset.bound !== '1') {
+      search.dataset.bound = '1';
       search.addEventListener('input', () => {
         state.newsQuery = search.value;
         renderNews();
@@ -1343,18 +1965,146 @@
     });
   }
 
+  function reminderPayload(match) {
+    const comp = compInfo(match.comp, match.stage);
+    const kickoff = match.tba ? 'TBA' : `${timeLabel(match)} WIB`;
+    return {
+      id: match.id,
+      title: `${shortName(match.home)} vs ${shortName(match.away)}`,
+      body: `${comp.label} · ${fmtDateShort.format(parseDate(match.ts))} · ${kickoff}`,
+      triggerAt: Math.max(Date.now() + 5000, Number(match.ts) - REMINDER_LEAD_MS)
+    };
+  }
+
+  function requestNotificationPermission() {
+    if (window.FCBAndroid && typeof window.FCBAndroid.requestNotificationPermission === 'function') {
+      window.FCBAndroid.requestNotificationPermission();
+      return;
+    }
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+
+  async function showWebNotification(payload) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+    const options = {
+      body: payload.body,
+      tag: payload.id,
+      icon: 'assets/img/icon-192.png',
+      badge: 'assets/img/icon-192.png',
+      data: { url: './index.html#matchday' },
+      renotify: true
+    };
+    try {
+      if ('serviceWorker' in navigator) {
+        const registration = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((resolve) => window.setTimeout(() => resolve(null), 1500))
+        ]);
+        if (registration && typeof registration.showNotification === 'function') {
+          await registration.showNotification(payload.title, options);
+          return true;
+        }
+      }
+      new Notification(payload.title, options);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function cancelWebReminder(id) {
+    const timer = webReminderTimers.get(id);
+    if (timer) window.clearTimeout(timer);
+    webReminderTimers.delete(id);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((registration) => registration.getNotifications({ tag: id }))
+        .then((items) => items.forEach((item) => item.close()))
+        .catch(() => {});
+    }
+  }
+
+  function scheduleWebReminder(payload) {
+    cancelWebReminder(payload.id);
+    const delay = payload.triggerAt - Date.now();
+    if (delay <= 0 || delay > 6 * 60 * 60 * 1000) return;
+    const timer = window.setTimeout(() => {
+      showWebNotification(payload).then((shown) => {
+        if (shown) {
+          notified.add(payload.id);
+          saveNotified();
+        }
+      });
+      webReminderTimers.delete(payload.id);
+    }, delay);
+    webReminderTimers.set(payload.id, timer);
+  }
+
+  function checkDueWebReminders() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const now = Date.now();
+    for (const id of reminders) {
+      if (notified.has(id)) continue;
+      const match = findMatchById(id);
+      if (!match) continue;
+      const triggerAt = Number(match.ts) - REMINDER_LEAD_MS;
+      if (now >= triggerAt && now < Number(match.ts) + 2 * 60 * 60 * 1000) {
+        showWebNotification(reminderPayload(match)).then((shown) => {
+          if (shown) {
+            notified.add(id);
+            saveNotified();
+          }
+        });
+      }
+    }
+  }
+
+  function syncReminderSchedule(match, active) {
+    if (!match) return;
+    const payload = reminderPayload(match);
+    if (window.FCBAndroid && typeof window.FCBAndroid.scheduleReminder === 'function') {
+      if (active) {
+        window.FCBAndroid.scheduleReminder(payload.id, payload.title, payload.body, payload.triggerAt);
+      } else if (typeof window.FCBAndroid.cancelReminder === 'function') {
+        window.FCBAndroid.cancelReminder(payload.id);
+      }
+      return;
+    }
+    if (active) scheduleWebReminder(payload);
+    else cancelWebReminder(payload.id);
+  }
+
+  function syncAllReminders() {
+    for (const id of reminders) {
+      const match = findMatchById(id);
+      if (!match) continue;
+      const phase = matchPhase(match);
+      if (phase.key !== 'upcoming' && phase.key !== 'tba') {
+        syncReminderSchedule(match, false);
+        continue;
+      }
+      syncReminderSchedule(match, true);
+    }
+    checkDueWebReminders();
+  }
+
   function toggleReminder(id) {
     if (!id) return;
-    const fixture = fixtures.find((item) => item.id === id);
-    if (!fixture) return;
+    const match = findMatchById(id);
+    if (!match) return;
 
     if (reminders.has(id)) {
       reminders.delete(id);
+      syncReminderSchedule(match, false);
       toast('Pengingat dihapus.');
     } else {
       reminders.add(id);
-      const label = `${shortName(fixture.home)} vs ${shortName(fixture.away)}`;
-      toast(`Pengingat disimpan: ${label}.`);
+      requestNotificationPermission();
+      syncReminderSchedule(match, true);
+      const label = `${shortName(match.home)} vs ${shortName(match.away)}`;
+      toast(`Pengingat disimpan: ${label}. Notifikasi 30 menit sebelum kick-off.`);
     }
 
     saveReminders();
@@ -1408,6 +2158,11 @@
       `LOCATION:${escapeICS(fixture.venue || '')}`,
       `DESCRIPTION:${escapeICS(description)}`,
       `URL:${fixture.url}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT30M',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapeICS(summary)}`,
+      'END:VALARM',
       'END:VEVENT',
       'END:VCALENDAR'
     ];
@@ -1485,10 +2240,24 @@
 
   function bindNavigation() {
     document.addEventListener('click', (event) => {
+      const closeMatch = event.target.closest('[data-close-match]');
+      if (closeMatch) {
+        event.preventDefault();
+        closeMatchModal();
+        return;
+      }
+
       const closePlayer = event.target.closest('[data-close-player]');
       if (closePlayer) {
         event.preventDefault();
         closePlayerModal();
+        return;
+      }
+
+      const matchButton = event.target.closest('[data-match]');
+      if (matchButton) {
+        event.preventDefault();
+        openMatchModal(matchButton.dataset.match);
         return;
       }
 
@@ -1523,8 +2292,8 @@
       const ics = event.target.closest('[data-ics]');
       if (ics) {
         event.preventDefault();
-        const fixture = fixtures.find((item) => item.id === ics.dataset.ics);
-        if (fixture) downloadICS(fixture);
+        const match = findMatchById(ics.dataset.ics);
+        if (match) downloadICS(match);
       }
     });
 
@@ -1533,7 +2302,32 @@
     });
 
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closePlayerModal();
+      if (event.key === 'Escape') {
+        closeMatchModal();
+        closePlayerModal();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const matchModal = $('#matchModal');
+      const playerModal = $('#playerModal');
+      const modal = matchModal && !matchModal.hidden
+        ? matchModal
+        : (playerModal && !playerModal.hidden ? playerModal : null);
+      if (!modal) return;
+
+      const focusables = $$('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])', modal)
+        .filter((element) => element.getClientRects().length > 0);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     });
 
     const tabList = $('.tabs__inner');
@@ -1614,9 +2408,8 @@
   /* Init                                                               */
   /* ------------------------------------------------------------------ */
 
-  function init() {
+  function renderAll() {
     state.next = pickNextMatch();
-
     renderTicker();
     renderNextMatch();
     renderFormCard();
@@ -1635,12 +2428,19 @@
     renderPlayers();
     renderNewsFilters();
     renderNews();
+    updateMeta();
+    syncReminderButtons();
+    updateLiveIndicator(hasLiveMatch() ? 'live' : (meta.liveUpdated ? 'fresh' : 'idle'));
+  }
+
+  function init() {
+    renderAll();
     bindNavigation();
     startClock();
-    updateMeta();
     bindInstall();
     registerServiceWorker();
-    syncReminderButtons();
+    syncAllReminders();
+    startLiveRefresh();
 
     const initial = window.location.hash.replace('#', '');
     setView(initial || 'matchday', { scroll: false });

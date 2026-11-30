@@ -1,8 +1,10 @@
 package id.fcbmatchday.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -24,22 +26,28 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Pembungkus Android untuk FCB Matchday.
  *
- * Seluruh antarmuka berasal dari berkas web di assets/www dan dimuat lewat
- * file:// sehingga aplikasi berjalan 100% offline tanpa izin jaringan.
- * Jembatan FCBAndroid dipakai untuk menyimpan ekspor .ics ke folder Download.
+ * Antarmuka berasal dari berkas web di assets/www dan dimuat lewat file://.
+ * Data live diambil lewat jembatan FCBAndroid.fetchJson(), sedangkan ekspor
+ * .ics disimpan lewat MediaStore. Pengingat laga memakai AlarmManager lokal.
  */
 public class MainActivity extends Activity {
 
     private static final String START_URL = "file:///android_asset/www/index.html";
     private static final int REQ_WRITE = 1002;
+    private static final int REQ_NOTIFICATIONS = 1003;
     private static final String BG = "#05070f";
 
     private WebView web;
@@ -53,6 +61,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.parseColor(BG));
         getWindow().setNavigationBarColor(Color.parseColor(BG));
+        ReminderScheduler.ensureChannel(this);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor(BG));
@@ -64,6 +73,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
+        s.setAllowFileAccessFromFileURLs(true);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
@@ -119,6 +129,73 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void toast(String message) {
             toastOnUi(message);
+        }
+
+        @JavascriptInterface
+        public void scheduleReminder(String id, String title, String body, long triggerAt) {
+            ReminderScheduler.schedule(MainActivity.this, id, title, body, triggerAt);
+        }
+
+        @JavascriptInterface
+        public void cancelReminder(String id) {
+            ReminderScheduler.cancel(MainActivity.this, id);
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+                    } else {
+                        toastOnUi("Notifikasi sudah aktif");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean notificationsEnabled() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+            NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (manager == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                return manager.areNotificationsEnabled();
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public String fetchJson(String url) {
+            HttpURLConnection connection = null;
+            try {
+                URL target = new URL(url);
+                connection = (HttpURLConnection) target.openConnection();
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("User-Agent", "FCB-Matchday/1.0");
+                int status = connection.getResponseCode();
+                if (status < 200 || status >= 300) return "";
+                InputStream input = connection.getInputStream();
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, read);
+                }
+                input.close();
+                return new String(output.toByteArray(), StandardCharsets.UTF_8);
+            } catch (Exception error) {
+                return "";
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
         }
     }
 
@@ -204,6 +281,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIFICATIONS) {
+            boolean allowed = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            toastOnUi(allowed ? "Notifikasi pengingat diaktifkan" : "Izin notifikasi ditolak");
+            return;
+        }
         if (requestCode != REQ_WRITE) return;
         boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (granted && pendingData != null) {

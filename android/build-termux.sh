@@ -13,8 +13,8 @@ BUILD="$ANDROID_DIR/build"
 APP_SRC="$ANDROID_DIR/app/src/main"
 SDK_DIR="${ANDROID_SDK_DIR:-$HOME/build/sdk}"
 JAR="${ANDROID_JAR:-$SDK_DIR/android-34/android.jar}"
-VERSION_CODE="${VERSION_CODE:-1}"
-VERSION_NAME="${VERSION_NAME:-1.0.0}"
+VERSION_CODE="${VERSION_CODE:-2}"
+VERSION_NAME="${VERSION_NAME:-1.1.0}"
 OUT="${1:-$ANDROID_DIR/build/FCB-Matchday-$VERSION_NAME.apk}"
 KEYSTORE="${ANDROID_KEYSTORE_PATH:-$ANDROID_DIR/release.keystore}"
 KS_PASS="${ANDROID_KEYSTORE_PASSWORD:-fcbmatchday}"
@@ -48,12 +48,14 @@ sed 's|<manifest |<manifest package="id.fcbmatchday.app" |' \
   "$APP_SRC/AndroidManifest.xml" > "$BUILD/AndroidManifest.xml"
 
 log "Kompilasi resource (aapt2)"
+mkdir -p "$BUILD/gen"
 aapt2 compile --dir "$APP_SRC/res" -o "$BUILD/res.zip"
 aapt2 link -o "$BUILD/base.apk" \
   -I "$JAR" \
   --manifest "$BUILD/AndroidManifest.xml" \
   -R "$BUILD/res.zip" \
   -A "$BUILD/assets" \
+  --java "$BUILD/gen" \
   --min-sdk-version 23 \
   --target-sdk-version 34 \
   --version-code "$VERSION_CODE" \
@@ -61,7 +63,7 @@ aapt2 link -o "$BUILD/base.apk" \
   --auto-add-overlay
 
 log "Kompilasi Java (javac)"
-find "$APP_SRC/java" -name '*.java' > "$BUILD/sources.txt"
+find "$APP_SRC/java" "$BUILD/gen" -name '*.java' > "$BUILD/sources.txt"
 javac -source 8 -target 8 -Xlint:-options \
   -bootclasspath "$JAR" \
   -d "$BUILD/classes" \

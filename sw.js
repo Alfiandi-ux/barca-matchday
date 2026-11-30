@@ -1,5 +1,5 @@
 /* FCB Matchday service worker */
-const VERSION = 'fcb-matchday-v2';
+const VERSION = 'fcb-matchday-v3';
 const CORE = [
   './',
   './index.html',
@@ -34,6 +34,24 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Data live harus selalu dicoba dari jaringan supaya tidak tertahan cache.
+  if (url.pathname.endsWith('/assets/data/live.json')) {
+    const canonical = new URL(request.url);
+    canonical.search = '';
+    event.respondWith(
+      fetch(request, { cache: 'no-store' })
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put(canonical.toString(), copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(canonical.toString()))
+    );
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -57,6 +75,24 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       });
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || './index.html#matchday';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.navigate(target);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+      return undefined;
     })
   );
 });
