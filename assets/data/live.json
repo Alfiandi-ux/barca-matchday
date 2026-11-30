@@ -1,24 +1,7 @@
 {
-  "updatedAt": "2026-11-30T00:35:07.158Z",
+  "updatedAt": "2026-11-30T22:39:38.824Z",
   "source": "TheSportsDB",
   "events": [
-    {
-      "id": "138382",
-      "sourceId": null,
-      "ts": 1793476800000,
-      "home": "FC Barcelona",
-      "away": "Alavés",
-      "homeCode": "BCN",
-      "awayCode": "CDA",
-      "comp": "La Liga",
-      "stage": "Matchday 11",
-      "venue": "Spotify Camp Nou",
-      "status": "finished",
-      "homeScore": 6,
-      "awayScore": 1,
-      "video": null,
-      "url": "https://www.fcbarcelona.com/en/matches/138382/fc-barcelona-alaves-la-liga-2026-2027"
-    },
     {
       "id": "141501",
       "sourceId": null,
