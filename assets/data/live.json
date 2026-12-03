@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-30T22:39:38.824Z",
+  "updatedAt": "2026-12-03T11:39:49.923Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -107,11 +107,16 @@
       "comp": "La Liga",
       "stage": "Matchday 23",
       "venue": "Spotify Camp Nou",
-      "status": "scheduled",
-      "homeScore": null,
-      "awayScore": null,
+      "status": "finished",
+      "homeScore": 2,
+      "awayScore": 1,
+      "barcaGoals": 2,
+      "oppGoals": 1,
+      "opponent": "Atlético Madrid",
+      "venueType": "Kandang",
+      "result": "W",
       "minute": null,
-      "video": null,
+      "video": "https://www.youtube.com/watch?v=PdN0apYhzys",
       "referee": null,
       "attendance": null,
       "url": "https://www.fcbarcelona.com/en/matches/138503/fc-barcelona-atletico-madrid-la-liga-2026-2027",
@@ -185,62 +190,62 @@
     {
       "pos": 1,
       "team": "FC Barcelona",
-      "pts": 39,
-      "mp": 14,
-      "w": 13,
+      "pts": 42,
+      "mp": 15,
+      "w": 14,
       "d": 0,
       "l": 1,
-      "gf": 56,
-      "ga": 16,
-      "gd": 40,
+      "gf": 58,
+      "ga": 17,
+      "gd": 41,
       "form": [
         "W",
         "W",
         "W",
         "W",
-        "L"
+        "W"
       ],
       "code": "BCN"
     },
     {
       "pos": 2,
-      "team": "Atlético Madrid",
-      "pts": 34,
-      "mp": 14,
-      "w": 11,
-      "d": 1,
-      "l": 2,
-      "gf": 29,
-      "ga": 12,
-      "gd": 17,
-      "form": [
-        "W",
-        "W",
-        "L",
-        "W",
-        "W"
-      ],
-      "code": "ATM"
-    },
-    {
-      "pos": 3,
       "team": "Real Madrid",
-      "pts": 33,
-      "mp": 14,
-      "w": 11,
+      "pts": 36,
+      "mp": 15,
+      "w": 12,
       "d": 0,
       "l": 3,
-      "gf": 34,
+      "gf": 38,
       "ga": 13,
-      "gd": 21,
+      "gd": 25,
       "form": [
-        "L",
         "W",
+        "L",
         "W",
         "W",
         "W"
       ],
       "code": "RMD"
+    },
+    {
+      "pos": 3,
+      "team": "Atlético Madrid",
+      "pts": 34,
+      "mp": 15,
+      "w": 11,
+      "d": 1,
+      "l": 3,
+      "gf": 30,
+      "ga": 14,
+      "gd": 16,
+      "form": [
+        "L",
+        "W",
+        "W",
+        "L",
+        "W"
+      ],
+      "code": "ATM"
     },
     {
       "pos": 4,
@@ -586,20 +591,20 @@
   "season": {
     "league": {
       "pos": 1,
-      "pts": 39,
-      "mp": 14,
-      "w": 13,
+      "pts": 42,
+      "mp": 15,
+      "w": 14,
       "d": 0,
       "l": 1,
-      "gf": 56,
-      "ga": 16,
-      "gd": 40,
+      "gf": 58,
+      "ga": 17,
+      "gd": 41,
       "form": [
         "W",
         "W",
         "W",
         "W",
-        "L"
+        "W"
       ]
     },
     "ucl": {
