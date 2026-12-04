@@ -1,24 +1,7 @@
 {
-  "updatedAt": "2026-12-03T11:39:49.923Z",
+  "updatedAt": "2026-12-04T07:25:23.136Z",
   "source": "TheSportsDB",
   "events": [
-    {
-      "id": "141501",
-      "sourceId": null,
-      "ts": 1793736000000,
-      "home": "FC Barcelona",
-      "away": "Aston Villa",
-      "homeCode": "BCN",
-      "awayCode": "AVL",
-      "comp": "UEFA Champions League",
-      "stage": "Matchday 4",
-      "venue": "Spotify Camp Nou",
-      "status": "finished",
-      "homeScore": 3,
-      "awayScore": 0,
-      "video": null,
-      "url": "https://www.fcbarcelona.com/en/matches/141501/fc-barcelona-aston-villa-uefa-champions-league-2026-2027"
-    },
     {
       "id": "138391",
       "sourceId": null,
