@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04T07:25:23.136Z",
+  "updatedAt": "2026-12-05T21:48:44.852Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -116,9 +116,14 @@
       "comp": "La Liga",
       "stage": "Matchday 15",
       "venue": "Spotify Camp Nou",
-      "status": "scheduled",
-      "homeScore": null,
-      "awayScore": null,
+      "status": "live",
+      "homeScore": 3,
+      "awayScore": 0,
+      "barcaGoals": 3,
+      "oppGoals": 0,
+      "opponent": "Celta de Vigo",
+      "venueType": "Kandang",
+      "result": "W",
       "minute": null,
       "video": null,
       "referee": null,
