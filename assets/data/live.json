@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06T20:21:24.146Z",
+  "updatedAt": "2026-12-07T02:00:08.494Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -261,39 +261,39 @@
       "pos": 3,
       "team": "Atlético Madrid",
       "pts": 34,
-      "mp": 15,
+      "mp": 16,
       "w": 11,
       "d": 1,
-      "l": 3,
-      "gf": 30,
-      "ga": 14,
-      "gd": 16,
+      "l": 4,
+      "gf": 35,
+      "ga": 20,
+      "gd": 15,
       "form": [
         "L",
-        "W",
-        "W",
         "L",
-        "W"
+        "W",
+        "W",
+        "L"
       ],
       "code": "ATM"
     },
     {
       "pos": 4,
       "team": "Real Betis",
-      "pts": 27,
-      "mp": 14,
-      "w": 8,
+      "pts": 30,
+      "mp": 15,
+      "w": 9,
       "d": 3,
       "l": 3,
-      "gf": 21,
-      "ga": 17,
-      "gd": 4,
+      "gf": 27,
+      "ga": 22,
+      "gd": 5,
       "form": [
+        "W",
         "L",
         "D",
         "W",
-        "W",
-        "D"
+        "W"
       ],
       "code": "BET"
     },
