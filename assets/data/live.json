@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T02:00:08.494Z",
+  "updatedAt": "2026-12-08T00:43:32.968Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -155,7 +155,7 @@
     {
       "id": "138436",
       "sourceId": "2506321",
-      "ts": 1797177600000,
+      "ts": 1797096600000,
       "home": "Málaga",
       "away": "FC Barcelona",
       "homeCode": "MAL",
@@ -299,6 +299,26 @@
     },
     {
       "pos": 5,
+      "team": "Sevilla",
+      "pts": 25,
+      "mp": 15,
+      "w": 7,
+      "d": 4,
+      "l": 4,
+      "gf": 28,
+      "ga": 23,
+      "gd": 5,
+      "form": [
+        "W",
+        "W",
+        "D",
+        "D",
+        "L"
+      ],
+      "code": "SEV"
+    },
+    {
+      "pos": 6,
       "team": "Real Sociedad",
       "pts": 22,
       "mp": 13,
@@ -316,26 +336,6 @@
         "L"
       ],
       "code": "RSO"
-    },
-    {
-      "pos": 6,
-      "team": "Sevilla",
-      "pts": 22,
-      "mp": 14,
-      "w": 6,
-      "d": 4,
-      "l": 4,
-      "gf": 22,
-      "ga": 22,
-      "gd": 0,
-      "form": [
-        "W",
-        "D",
-        "D",
-        "L",
-        "W"
-      ],
-      "code": "SEV"
     },
     {
       "pos": 7,
