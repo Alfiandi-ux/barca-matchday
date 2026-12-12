@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08T22:35:14.517Z",
+  "updatedAt": "2026-12-12T11:24:11.011Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -288,20 +288,20 @@
     {
       "pos": 5,
       "team": "Sevilla",
-      "pts": 25,
-      "mp": 15,
+      "pts": 26,
+      "mp": 16,
       "w": 7,
-      "d": 4,
+      "d": 5,
       "l": 4,
       "gf": 28,
       "ga": 23,
       "gd": 5,
       "form": [
+        "D",
         "W",
         "W",
         "D",
-        "D",
-        "L"
+        "D"
       ],
       "code": "SEV"
     },
