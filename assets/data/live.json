@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T03:11:27.642Z",
+  "updatedAt": "2026-12-13T17:54:04.332Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -269,20 +269,20 @@
     {
       "pos": 3,
       "team": "Atlético Madrid",
-      "pts": 34,
-      "mp": 16,
+      "pts": 35,
+      "mp": 17,
       "w": 11,
-      "d": 1,
+      "d": 2,
       "l": 4,
-      "gf": 35,
-      "ga": 20,
+      "gf": 37,
+      "ga": 22,
       "gd": 15,
       "form": [
+        "D",
         "L",
         "L",
         "W",
-        "W",
-        "L"
+        "W"
       ],
       "code": "ATM"
     },
