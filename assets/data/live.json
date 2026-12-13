@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T11:24:11.011Z",
+  "updatedAt": "2026-12-13T03:11:27.642Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -141,16 +141,16 @@
       "source": "TheSportsDB"
     },
     {
-      "id": "138436",
-      "sourceId": "2506321",
-      "ts": 1797096600000,
-      "home": "Málaga",
+      "id": "tsd-2646263",
+      "sourceId": "2646263",
+      "ts": 1797364800000,
+      "home": "Real Zaragoza",
       "away": "FC Barcelona",
-      "homeCode": "MAL",
+      "homeCode": "REA",
       "awayCode": "BCN",
-      "comp": "La Liga",
-      "stage": "Matchday 16",
-      "venue": "Estadio La Rosaleda",
+      "comp": "Copa del Rey",
+      "stage": "Matchday 32",
+      "venue": "Estadio de La Romareda",
       "status": "scheduled",
       "homeScore": null,
       "awayScore": null,
@@ -158,7 +158,7 @@
       "video": null,
       "referee": null,
       "attendance": null,
-      "url": "https://www.fcbarcelona.com/en/matches/138436/malaga-fc-barcelona-la-liga-2026-2027",
+      "url": "https://www.fcbarcelona.com/en/football/first-team/schedule",
       "source": "TheSportsDB"
     },
     {
@@ -202,20 +202,41 @@
       "attendance": null,
       "url": "https://www.fcbarcelona.com/en/matches/138452/espanyol-fc-barcelona-la-liga-2026-2027",
       "source": "TheSportsDB"
+    },
+    {
+      "id": "138467",
+      "sourceId": "2506357",
+      "ts": 1799596800000,
+      "home": "Osasuna",
+      "away": "FC Barcelona",
+      "homeCode": "OSA",
+      "awayCode": "BCN",
+      "comp": "La Liga",
+      "stage": "Matchday 19",
+      "venue": "Estadio El Sadar",
+      "status": "scheduled",
+      "homeScore": null,
+      "awayScore": null,
+      "minute": null,
+      "video": null,
+      "referee": null,
+      "attendance": null,
+      "url": "https://www.fcbarcelona.com/en/matches/138467/osasuna-fc-barcelona-la-liga-2026-2027",
+      "source": "TheSportsDB"
     }
   ],
   "standings": [
     {
       "pos": 1,
       "team": "FC Barcelona",
-      "pts": 45,
-      "mp": 16,
-      "w": 15,
+      "pts": 48,
+      "mp": 17,
+      "w": 16,
       "d": 0,
       "l": 1,
-      "gf": 62,
+      "gf": 68,
       "ga": 18,
-      "gd": 44,
+      "gd": 50,
       "form": [
         "W",
         "W",
@@ -268,19 +289,19 @@
     {
       "pos": 4,
       "team": "Real Betis",
-      "pts": 30,
-      "mp": 15,
+      "pts": 31,
+      "mp": 16,
       "w": 9,
-      "d": 3,
+      "d": 4,
       "l": 3,
-      "gf": 27,
-      "ga": 22,
+      "gf": 28,
+      "ga": 23,
       "gd": 5,
       "form": [
+        "D",
         "W",
         "L",
         "D",
-        "W",
         "W"
       ],
       "code": "BET"
@@ -609,14 +630,14 @@
   "season": {
     "league": {
       "pos": 1,
-      "pts": 45,
-      "mp": 16,
-      "w": 15,
+      "pts": 48,
+      "mp": 17,
+      "w": 16,
       "d": 0,
       "l": 1,
-      "gf": 62,
+      "gf": 68,
       "ga": 18,
-      "gd": 44,
+      "gd": 50,
       "form": [
         "W",
         "W",
