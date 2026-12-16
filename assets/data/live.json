@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T07:32:08.688Z",
+  "updatedAt": "2026-12-16T00:25:14.422Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -138,27 +138,6 @@
       "referee": null,
       "attendance": null,
       "url": "https://www.fcbarcelona.com/en/matches/141538/fc-barcelona-manchester-city-uefa-champions-league-2026-2027",
-      "source": "TheSportsDB"
-    },
-    {
-      "id": "tsd-2646263",
-      "sourceId": "2646263",
-      "ts": 1797364800000,
-      "home": "Real Zaragoza",
-      "away": "FC Barcelona",
-      "homeCode": "REA",
-      "awayCode": "BCN",
-      "comp": "Copa del Rey",
-      "stage": "Matchday 32",
-      "venue": "Estadio de La Romareda",
-      "status": "scheduled",
-      "homeScore": null,
-      "awayScore": null,
-      "minute": null,
-      "video": null,
-      "referee": null,
-      "attendance": null,
-      "url": "https://www.fcbarcelona.com/en/football/first-team/schedule",
       "source": "TheSportsDB"
     },
     {
