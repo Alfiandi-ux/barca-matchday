@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16T00:25:14.422Z",
+  "updatedAt": "2026-12-18T08:40:00.854Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -185,7 +185,7 @@
     {
       "id": "138467",
       "sourceId": "2506357",
-      "ts": 1799596800000,
+      "ts": 1799611200000,
       "home": "Osasuna",
       "away": "FC Barcelona",
       "homeCode": "OSA",
