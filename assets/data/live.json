@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T18:54:24.625Z",
+  "updatedAt": "2026-12-19T21:56:50.685Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -151,9 +151,14 @@
       "comp": "La Liga",
       "stage": "Matchday 17",
       "venue": "Spotify Camp Nou",
-      "status": "scheduled",
-      "homeScore": null,
-      "awayScore": null,
+      "status": "live",
+      "homeScore": 3,
+      "awayScore": 0,
+      "barcaGoals": 3,
+      "oppGoals": 0,
+      "opponent": "Real Sociedad",
+      "venueType": "Kandang",
+      "result": "W",
       "minute": null,
       "video": null,
       "referee": null,
