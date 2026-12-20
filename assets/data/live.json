@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-19T21:56:50.685Z",
+  "updatedAt": "2026-12-20T00:42:10.128Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -151,7 +151,7 @@
       "comp": "La Liga",
       "stage": "Matchday 17",
       "venue": "Spotify Camp Nou",
-      "status": "live",
+      "status": "finished",
       "homeScore": 3,
       "awayScore": 0,
       "barcaGoals": 3,
@@ -213,14 +213,14 @@
     {
       "pos": 1,
       "team": "FC Barcelona",
-      "pts": 48,
-      "mp": 17,
-      "w": 16,
+      "pts": 51,
+      "mp": 18,
+      "w": 17,
       "d": 0,
       "l": 1,
-      "gf": 68,
+      "gf": 71,
       "ga": 18,
-      "gd": 50,
+      "gd": 53,
       "form": [
         "W",
         "W",
@@ -614,14 +614,14 @@
   "season": {
     "league": {
       "pos": 1,
-      "pts": 48,
-      "mp": 17,
-      "w": 16,
+      "pts": 51,
+      "mp": 18,
+      "w": 17,
       "d": 0,
       "l": 1,
-      "gf": 68,
+      "gf": 71,
       "ga": 18,
-      "gd": 50,
+      "gd": 53,
       "form": [
         "W",
         "W",
