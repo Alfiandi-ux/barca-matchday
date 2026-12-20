@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20T00:42:10.128Z",
+  "updatedAt": "2026-12-20T11:14:19.084Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -160,7 +160,7 @@
       "venueType": "Kandang",
       "result": "W",
       "minute": null,
-      "video": null,
+      "video": "https://www.youtube.com/watch?v=y4r-IIDVqWY",
       "referee": null,
       "attendance": null,
       "url": "https://www.fcbarcelona.com/en/matches/138443/fc-barcelona-real-sociedad-la-liga-2026-2027",
