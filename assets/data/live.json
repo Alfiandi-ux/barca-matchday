@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20T20:09:58.807Z",
+  "updatedAt": "2026-12-20T23:36:30.041Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -254,20 +254,20 @@
     {
       "pos": 2,
       "team": "Real Madrid",
-      "pts": 40,
-      "mp": 17,
-      "w": 13,
+      "pts": 43,
+      "mp": 18,
+      "w": 14,
       "d": 1,
       "l": 3,
-      "gf": 44,
+      "gf": 47,
       "ga": 14,
-      "gd": 30,
+      "gd": 33,
       "form": [
+        "W",
         "W",
         "D",
         "W",
-        "L",
-        "W"
+        "L"
       ],
       "code": "RMD"
     },
