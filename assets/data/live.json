@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-20T23:36:30.041Z",
+  "updatedAt": "2026-12-22T01:54:07.893Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -295,19 +295,19 @@
       "pos": 4,
       "team": "Real Betis",
       "pts": 31,
-      "mp": 16,
+      "mp": 17,
       "w": 9,
       "d": 4,
-      "l": 3,
-      "gf": 28,
-      "ga": 23,
-      "gd": 5,
+      "l": 4,
+      "gf": 29,
+      "ga": 25,
+      "gd": 4,
       "form": [
+        "L",
         "D",
         "W",
         "L",
-        "D",
-        "W"
+        "D"
       ],
       "code": "BET"
     },
