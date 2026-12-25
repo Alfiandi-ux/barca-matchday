@@ -1,24 +1,7 @@
 {
-  "updatedAt": "2026-12-22T16:13:15.561Z",
+  "updatedAt": "2026-12-25T20:39:35.749Z",
   "source": "TheSportsDB",
   "events": [
-    {
-      "id": "141532",
-      "sourceId": null,
-      "ts": 1795628700000,
-      "home": "Sabah",
-      "away": "FC Barcelona",
-      "homeCode": "SAB",
-      "awayCode": "BCN",
-      "comp": "UEFA Champions League",
-      "stage": "Matchday 5",
-      "venue": "Baku Olympic Stadium",
-      "status": "finished",
-      "homeScore": 1,
-      "awayScore": 4,
-      "video": null,
-      "url": "https://www.fcbarcelona.com/en/matches/141532/sabah-fc-barcelona-uefa-champions-league-2026-2027"
-    },
     {
       "id": "138412",
       "sourceId": null,
