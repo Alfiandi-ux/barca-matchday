@@ -1,24 +1,7 @@
 {
-  "updatedAt": "2026-12-25T20:39:35.749Z",
+  "updatedAt": "2026-12-29T15:59:36.180Z",
   "source": "TheSportsDB",
   "events": [
-    {
-      "id": "138412",
-      "sourceId": null,
-      "ts": 1795965300000,
-      "home": "Deportivo de La Coruña",
-      "away": "FC Barcelona",
-      "homeCode": "DEP",
-      "awayCode": "BCN",
-      "comp": "La Liga",
-      "stage": "Matchday 14",
-      "venue": "ABANCA-Riazor",
-      "status": "finished",
-      "homeScore": 1,
-      "awayScore": 5,
-      "video": "https://www.youtube.com/watch?v=vs2MdiqjJkM",
-      "url": "https://www.fcbarcelona.com/en/matches/138412/deportivo-de-la-coruna-fc-barcelona-la-liga-2026-2027"
-    },
     {
       "id": "138503",
       "sourceId": "2506389",
