@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T15:59:36.180Z",
+  "updatedAt": "2027-01-01T07:42:15.911Z",
   "source": "TheSportsDB",
   "events": [
     {
@@ -151,7 +151,7 @@
     {
       "id": "138472",
       "sourceId": "2506359",
-      "ts": 1800201600000,
+      "ts": 1800198900000,
       "home": "FC Barcelona",
       "away": "Elche",
       "homeCode": "BCN",
